@@ -266,7 +266,7 @@ void AureliaConsoleAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
         }
 
         // Фазово-безопасное расширение стереобазы без схлопывания в моно
-Держи оставшийся финал (вставляй прямо с 269-й строчки и жми Ctrl + S):
+
 cpp
         if (rightData != nullptr)
         {
