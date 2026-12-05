@@ -160,7 +160,8 @@ namespace
         g.setColour (goldLight);
         g.fillPath (centerGem);
 
-        juce::Font scriptFont ("Georgia", 19.0f, juce::Font::boldItalic);
+                juce::Font scriptFont ("Georgia", 19.0f, juce::Font::bold | juce::Font::italic);
+
         const juce::String titleText ("Aurelia Console");
 
         juce::GlyphArrangement glyphs;
