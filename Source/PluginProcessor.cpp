@@ -62,7 +62,8 @@ void AureliaConsoleAudioProcessor::prepareToPlay (double sampleRate, int samples
         airShelfFilter[ch].reset();
         crosstalkLPF[ch].reset();
 
-        auto xtalkCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass (currentSampleRate, 3200.0f);
+        // Используем crosstalkLPF как кроссовер на 260 Гц для разделения моно-низа и широкого верха
+        auto xtalkCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowPass (currentSampleRate, 260.0f);
         *crosstalkLPF[ch].coefficients = *xtalkCoeffs;
 
         envState[ch] = 0.0f;
@@ -94,51 +95,53 @@ bool AureliaConsoleAudioProcessor::isBusesLayoutSupported (const BusesLayout& la
 void AureliaConsoleAudioProcessor::updateFilters (int mode, float sizeNorm)
 {
     const float sizeDelta = (sizeNorm - 0.5f) * 2.0f;
-    const float upBoost   = sizeDelta > 0.0f ? std::pow (sizeDelta, 1.15f) : 0.0f;
+    const float upBoost   = sizeDelta > 0.0f ? std::pow (sizeDelta, 1.1f) : 0.0f;
 
     float lowGainDb = 0.0f;
     float lowFreq   = 110.0f;
     float midGainDb = 0.0f;
-    float midFreq   = 1650.0f;
+    float midFreq   = 4200.0f;
     float airGainDb = 0.0f;
-    float airFreq   = 8800.0f;
+    float airFreq   = 7500.0f;
 
     if (mode == ModeAnalog)
     {
         lowGainDb = 1.15f + (sizeDelta > 0.0f ? sizeDelta * 0.45f : sizeDelta * 0.25f);
         lowFreq   = 105.0f;
-        midGainDb = 0.85f + upBoost * 1.65f + (sizeDelta < 0.0f ? sizeDelta * 0.75f : 0.0f);
-        midFreq   = sizeDelta > 0.0f ? 3200.0f : 1550.0f;
-        airGainDb = 1.45f + (sizeDelta >= 0.0f ? upBoost * 7.6f : sizeDelta * 5.8f);
-        airFreq   = 8600.0f;
+        // Широкий подъём 4–20 кГц (+3.0 дБ на максимуме) + ультра-воздух 30 ips
+        midGainDb = 0.45f + (sizeDelta >= 0.0f ? upBoost * 3.0f : sizeDelta * 1.8f);
+        midFreq   = 4600.0f;
+        airGainDb = 1.65f + (sizeDelta >= 0.0f ? upBoost * 7.8f : sizeDelta * 5.8f);
+        airFreq   = 8400.0f;
     }
     else if (mode == ModeSequoia)
     {
         lowGainDb = 0.0f;
         lowFreq   = 100.0f;
-        midGainDb = sizeDelta >= 0.0f ? upBoost * 1.45f : sizeDelta * 0.55f;
-        midFreq   = sizeDelta > 0.0f ? 3600.0f : 2100.0f;
-        airGainDb = sizeDelta >= 0.0f ? upBoost * 7.2f : sizeDelta * 5.2f;
-        airFreq   = 9200.0f;
+        midGainDb = sizeDelta >= 0.0f ? upBoost * 3.0f : sizeDelta * 1.6f;
+        midFreq   = 4800.0f;
+        airGainDb = 0.45f + (sizeDelta >= 0.0f ? upBoost * 7.4f : sizeDelta * 5.2f);
+        airFreq   = 8800.0f;
     }
     else
     {
         lowGainDb = 1.45f + (sizeDelta > 0.0f ? sizeDelta * 0.5f : 0.0f);
         lowFreq   = 95.0f;
-        midGainDb = -0.35f + (sizeDelta >= 0.0f ? upBoost * 1.55f : sizeDelta * 0.6f);
-        midFreq   = sizeDelta > 0.0f ? 3400.0f : 420.0f;
-        airGainDb = 0.85f + (sizeDelta >= 0.0f ? upBoost * 7.5f : sizeDelta * 5.4f);
-        airFreq   = 8800.0f;
+        midGainDb = (sizeDelta >= 0.0f ? upBoost * 3.0f : -0.35f + sizeDelta * 0.6f);
+        midFreq   = sizeDelta >= 0.0f ? 4500.0f : 420.0f;
+        airGainDb = 1.05f + (sizeDelta >= 0.0f ? upBoost * 7.6f : sizeDelta * 5.4f);
+        airFreq   = 8600.0f;
     }
 
     auto lowCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf (
         currentSampleRate, lowFreq, 0.72f, juce::Decibels::decibelsToGain (lowGainDb));
 
-    auto midCoeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter (
-        currentSampleRate, midFreq, 0.78f, juce::Decibels::decibelsToGain (midGainDb));
+    // Очень широкая музыкальная кривая Q = 0.48 для плавного охвата 4–20 кГц
+    auto midCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf (
+        currentSampleRate, midFreq, 0.48f, juce::Decibels::decibelsToGain (midGainDb));
 
     auto airCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf (
-        currentSampleRate, airFreq, 0.54f, juce::Decibels::decibelsToGain (airGainDb));
+        currentSampleRate, airFreq, 0.52f, juce::Decibels::decibelsToGain (airGainDb));
 
     for (int ch = 0; ch < 2; ++ch)
     {
@@ -228,7 +231,7 @@ void AureliaConsoleAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
 
         if (szDelta > 0.01f)
         {
-            const float punchAmt = szDelta * 0.22f;
+            const float punchAmt = szDelta * 0.18f;
             for (int ch = 0; ch < 2; ++ch)
             {
                 float& s = (ch == 0) ? L : R;
@@ -238,10 +241,11 @@ void AureliaConsoleAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
                     : releaseCoeff * envState[ch] + (1.0f - releaseCoeff) * absS;
 
                 const float grip = 1.0f / (1.0f + envState[ch] * punchAmt);
-                s *= grip * (1.0f + punchAmt * 0.24f);
+                s *= grip * (1.0f + punchAmt * 0.22f);
             }
         }
 
+        // Бобинный эквалайзер (Low Body + 4–20 kHz Shelf + 30 ips Air)
         L = lowBodyFilter[0].processSample (L);
         L = midPresenceFilter[0].processSample (L);
         L = airShelfFilter[0].processSample (L);
@@ -250,21 +254,39 @@ void AureliaConsoleAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
         R = midPresenceFilter[1].processSample (R);
         R = airShelfFilter[1].processSample (R);
 
+        // Эффект рассыпчатого бобинного верха на высокой скорости (30 ips harmonic shimmer)
+        if (szDelta > 0.01f)
+        {
+            const float hfL = L - dcBlockerX[0];
+            const float hfR = R - dcBlockerX[1];
+            const float shimmerAmt = szDelta * 0.065f;
+
+            L += shimmerAmt * (hfL * std::abs (hfL)) / (1.0f + std::abs (hfL));
+            R += shimmerAmt * (hfR * std::abs (hfR)) / (1.0f + std::abs (hfR));
+        }
+
+        // Фазово-безопасное расширение стереобазы без схлопывания в моно
+Держи оставшийся финал (вставляй прямо с 269-й строчки и жми Ctrl + S):
+cpp
         if (rightData != nullptr)
         {
-            const float xtalkL = crosstalkLPF[0].processSample (R);
-            const float xtalkR = crosstalkLPF[1].processSample (L);
-
-            const float xtalkAmt = (mode == ModeAnalog) ? 0.016f : 0.006f;
-            L += xtalkL * xtalkAmt;
-            R += xtalkR * xtalkAmt;
-
             const float mid  = 0.5f * (L + R);
             const float side = 0.5f * (L - R);
-            const float width = 1.0f + szDelta * 0.32f;
 
-            L = mid + side * width;
-            R = mid - side * width;
+            const float sideLow  = crosstalkLPF[0].processSample (side);
+            const float sideHigh = side - sideLow;
+
+            const float xtalkAmt = (mode == ModeAnalog) ? 0.014f : 0.005f;
+            const float widthHigh = 1.0f + szDelta * 0.42f;
+            const float widthLow  = 1.0f + (szDelta < 0.0f ? szDelta * 0.35f : 0.0f);
+
+            const float midComp = (szDelta > 0.0f) ? (1.0f + szDelta * 0.045f) : 1.0f;
+
+            const float newMid  = mid * midComp;
+            const float newSide = sideLow * widthLow + sideHigh * widthHigh;
+
+            L = newMid + newSide + R * xtalkAmt;
+            R = newMid - newSide + L * xtalkAmt;
         }
 
         for (int ch = 0; ch < 2; ++ch)
