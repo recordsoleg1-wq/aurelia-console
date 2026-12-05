@@ -17,9 +17,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/_deps
-          key: ${{ runner.os }}-juce-7.0.12-${{ hashFiles('CMakeLists.txt') }}
+          key: ${{ runner.os }}-juce-8.0.4-${{ hashFiles('CMakeLists.txt') }}
           restore-keys: |
-            ${{ runner.os }}-juce-7.0.12-
+            ${{ runner.os }}-juce-8.0.4-
 
       - name: Configure CMake
         run: cmake -B build
