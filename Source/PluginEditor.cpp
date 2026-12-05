@@ -1,4 +1,3 @@
-
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -230,166 +229,202 @@ AureliaConsoleAudioProcessorEditor::AureliaConsoleAudioProcessorEditor (AureliaC
     };
 
     audioProcessor.apvts.addParameterListener ("console_mode", this);
-Используйте код с осторожностью.
-updateModeButtonsFromState();
-}
-AureliaConsoleAudioProcessorEditor::~AureliaConsoleAudioProcessorEditor()
-{
-audioProcessor.apvts.removeParameterListener ("console_mode", this);
-setLookAndFeel (nullptr);
-}
-void AureliaConsoleAudioProcessorEditor::setMode (int newMode)
-{
-if (auto* param = audioProcessor.apvts.getParameter ("console_mode"))
-{
-const float norm = param->convertTo0to1 (static_cast (newMode));
-param->setValueNotifyingHost (norm);
-}
-}
-void AureliaConsoleAudioProcessorEditor::parameterChanged (const juce::String& parameterID, float)
-{
-if (parameterID == "console_mode")
-{
-juce::MessageManager::callAsync ([this]
-{
-updateModeButtonsFromState();
-});
-}
-}
-void AureliaConsoleAudioProcessorEditor::updateModeButtonsFromState()
-{
-currentMode = static_cast (audioProcessor.apvts.getRawParameterValue ("console_mode")->load());
-const juce::Colour darkIdleBg   (0xFF232529);
-const juce::Colour darkIdleText (0xFF9EA3AC);
-if (currentMode == 1)
-{
-seqButton.setColour (juce::TextButton::buttonColourId,   juce::Colour (0xFF28B8F5));
-seqButton.setColour (juce::TextButton::textColourOffId,  juce::Colour (0xFF0A141C));
-}
-else
-{
-seqButton.setColour (juce::TextButton::buttonColourId,   darkIdleBg);
-seqButton.setColour (juce::TextButton::textColourOffId,  darkIdleText);
-}
-if (currentMode == 2)
-{
-cubButton.setColour (juce::TextButton::buttonColourId,   juce::Colour (0xFF246BFD));
-cubButton.setColour (juce::TextButton::textColourOffId,  juce::Colour (0xFFF2F6FF));
-}
-else
-{
-cubButton.setColour (juce::TextButton::buttonColourId,   darkIdleBg);
-cubButton.setColour (juce::TextButton::textColourOffId,  darkIdleText);
-}
-repaint();
-}
-void AureliaConsoleAudioProcessorEditor::drawDiamondTexture (juce::Graphics& g, juce::Rectangle area)
-{
-g.setColour (juce::Colour (0xFF141517));
-g.fillRoundedRectangle (area, 16.0f);
-juce::Graphics::ScopedSaveState state (g);
-juce::Path clipPath;
-clipPath.addRoundedRectangle (area, 16.0f);
-g.reduceClipRegion (clipPath);
-const float step = 10.0f;
-g.setColour (juce::Colour (0xFF1D1F23));
-for (float y = area.getY() - step; y < area.getBottom() + step; y += step)
-{
-for (float x = area.getX() - step; x < area.getRight() + step; x += step)
-{
-juce::Path diamond;
-diamond.startNewSubPath (x, y - step * 0.42f);
-diamond.lineTo (x + step * 0.42f, y);
-diamond.lineTo (x, y + step * 0.42f);
-diamond.lineTo (x - step * 0.42f, y);
-diamond.closeSubPath();
-g.strokePath (diamond, juce::PathStrokeType (0.85f));
-}
-}
-juce::ColourGradient vignette (juce::Colours::transparentBlack, area.getCentreX(), area.getCentreY(),
-juce::Colours::black.withAlpha (0.48f), area.getX(), area.getY(), true);
-g.setGradientFill (vignette);
-g.fillRect (area);
-}
-void AureliaConsoleAudioProcessorEditor::drawTripleGoldFrame (juce::Graphics& g, juce::Rectangle area)
-{
-const juce::Colour goldOuter (0xFFD4AF63);
-const juce::Colour goldMid   (0xFFF0D28A);
-const juce::Colour goldInner (0xFF9E7B36);
-g.setColour (goldOuter);
-g.drawRoundedRectangle (area.reduced (6.0f), 13.0f, 1.4f);
-g.setColour (goldMid);
-g.drawRoundedRectangle (area.reduced (10.0f), 11.0f, 1.0f);
-g.setColour (goldInner);
-g.drawRoundedRectangle (area.reduced (13.5f), 9.0f, 1.2f);
-}
-void AureliaConsoleAudioProcessorEditor::drawCornerScrew (juce::Graphics& g, float cx, float cy, float radius)
-{
-g.setColour (juce::Colours::black.withAlpha (0.65f));
-g.fillEllipse (cx - radius + 1.0f, cy - radius + 1.5f, radius * 2.0f, radius * 2.0f);
-juce::ColourGradient screwGrad (juce::Colour (0xFFD4AF63), cx - radius, cy - radius,
-juce::Colour (0xFF6E5320), cx + radius, cy + radius, false);
-g.setGradientFill (screwGrad);
-g.fillEllipse (cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
-g.setColour (juce::Colour (0xFF1A1814));
-g.drawLine (cx - radius * 0.55f, cy - radius * 0.35f,
-cx + radius * 0.55f, cy + radius * 0.35f, 1.5f);
-}
-void AureliaConsoleAudioProcessorEditor::paint (juce::Graphics& g)
-{
-const auto bounds = getLocalBounds().toFloat();
-drawDiamondTexture (g, bounds);
-drawTripleGoldFrame (g, bounds);
-const float screwInset = 24.0f;
-const float screwR = 6.5f;
-drawCornerScrew (g, screwInset, screwInset, screwR);
-drawCornerScrew (g, bounds.getWidth() - screwInset, screwInset, screwR);
-drawCornerScrew (g, screwInset, bounds.getHeight() - screwInset, screwR);
-drawCornerScrew (g, bounds.getWidth() - screwInset, bounds.getHeight() - screwInset, screwR);
-const juce::Colour goldText (0xFFE2C178);
-const float ledRadius = 8.5f;
-const float ledCx = bounds.getCentreX();
-const float ledCy = 46.0f;
-const bool isAnalogActive = (currentMode == 0);
-if (isAnalogActive)
-{
-g.setColour (juce::Colour (0xFFFF7A1A).withAlpha (0.35f));
-g.fillEllipse (ledCx - ledRadius * 2.0f, ledCy - ledRadius * 2.0f, ledRadius * 4.0f, ledRadius * 4.0f);
-g.setColour (juce::Colour (0xFFFF8811));
-g.fillEllipse (ledCx - ledRadius, ledCy - ledRadius, ledRadius * 2.0f, ledRadius * 2.0f);
-g.setColour (juce::Colour (0xFFFFD699));
-g.fillEllipse (ledCx - ledRadius * 0.45f, ledCy - ledRadius * 0.45f, ledRadius * 0.7f, ledRadius * 0.7f);
-}
-else
-{
-g.setColour (juce::Colour (0xFF282A2F));
-g.fillEllipse (ledCx - ledRadius, ledCy - ledRadius, ledRadius * 2.0f, ledRadius * 2.0f);
-}
-g.setColour (goldText.withAlpha (0.85f));
-g.drawEllipse (ledCx - ledRadius, ledCy - ledRadius, ledRadius * 2.0f, ledRadius * 2.0f, 1.2f);
-g.setColour (isAnalogActive ? juce::Colour (0xFFFF9B3D) : goldText.withAlpha (0.55f));
-g.setFont (juce::Font (11.0f, juce::Font::bold));
-g.drawText ("ANALOG", static_cast (ledCx - 40.0f), static_cast (ledCy + 11.0f), 80, 16, juce::Justification::centred);
-g.setColour (goldText);
-g.setFont (juce::Font (14.0f, juce::Font::bold));
-g.drawText ("SIZE", static_cast (ledCx - 40.0f), 88, 80, 20, juce::Justification::centred);
-g.setFont (juce::Font (13.0f, juce::Font::bold));
-g.drawText ("IN",  inSlider.getX(),  inSlider.getBottom() + 2,  inSlider.getWidth(),  20, juce::Justification::centred);
-g.drawText ("OUT", outSlider.getX(), outSlider.getBottom() + 2, outSlider.getWidth(), 20, juce::Justification::centred);
-drawVintageLogoWithFlourishes (g, bounds.getCentreX(), 334.0f);
-}
-void AureliaConsoleAudioProcessorEditor::resized()
-{
-const int btnW = 74;
-const int btnH = 34;
-const int btnY = 44;
-seqButton.setBounds (88, btnY, btnW, btnH);
-cubButton.setBounds (getWidth() - 88 - btnW, btnY, btnW, btnH);
-const int sideKnobSize = 94;
-const int sideKnobY    = 222;
-inSlider.setBounds  (76, sideKnobY, sideKnobSize, sideKnobSize);
-outSlider.setBounds (getWidth() - 76 - sideKnobSize, sideKnobY, sideKnobSize, sideKnobSize);
-const int centerKnobSize = 186;
-sizeSlider.setBounds ((getWidth() - centerKnobSize) / 2, 112, centerKnobSize, centerKnobSize);
+    updateModeButtonsFromState();
 }
 
+AureliaConsoleAudioProcessorEditor::~AureliaConsoleAudioProcessorEditor()
+{
+    audioProcessor.apvts.removeParameterListener ("console_mode", this);
+    setLookAndFeel (nullptr);
+}
+
+void AureliaConsoleAudioProcessorEditor::setMode (int newMode)
+{
+    if (auto* param = audioProcessor.apvts.getParameter ("console_mode"))
+    {
+        const float norm = param->convertTo0to1 (static_cast<float> (newMode));
+        param->setValueNotifyingHost (norm);
+    }
+}
+
+void AureliaConsoleAudioProcessorEditor::parameterChanged (const juce::String& parameterID, float)
+{
+    if (parameterID == "console_mode")
+    {
+        juce::MessageManager::callAsync ([this]
+        {
+            updateModeButtonsFromState();
+        });
+    }
+}
+
+void AureliaConsoleAudioProcessorEditor::updateModeButtonsFromState()
+{
+    currentMode = static_cast<int> (audioProcessor.apvts.getRawParameterValue ("console_mode")->load());
+
+    const juce::Colour darkIdleBg   (0xFF232529);
+    const juce::Colour darkIdleText (0xFF9EA3AC);
+
+    if (currentMode == 1)
+    {
+        seqButton.setColour (juce::TextButton::buttonColourId,   juce::Colour (0xFF28B8F5));
+        seqButton.setColour (juce::TextButton::textColourOffId,  juce::Colour (0xFF0A141C));
+    }
+    else
+    {
+        seqButton.setColour (juce::TextButton::buttonColourId,   darkIdleBg);
+        seqButton.setColour (juce::TextButton::textColourOffId,  darkIdleText);
+    }
+
+    if (currentMode == 2)
+    {
+        cubButton.setColour (juce::TextButton::buttonColourId,   juce::Colour (0xFF246BFD));
+        cubButton.setColour (juce::TextButton::textColourOffId,  juce::Colour (0xFFF2F6FF));
+    }
+    else
+    {
+        cubButton.setColour (juce::TextButton::buttonColourId,   darkIdleBg);
+        cubButton.setColour (juce::TextButton::textColourOffId,  darkIdleText);
+    }
+
+    repaint();
+}
+
+void AureliaConsoleAudioProcessorEditor::drawDiamondTexture (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    g.setColour (juce::Colour (0xFF141517));
+    g.fillRoundedRectangle (area, 16.0f);
+
+    juce::Graphics::ScopedSaveState state (g);
+    juce::Path clipPath;
+    clipPath.addRoundedRectangle (area, 16.0f);
+    g.reduceClipRegion (clipPath);
+
+    const float step = 10.0f;
+    g.setColour (juce::Colour (0xFF1D1F23));
+
+    for (float y = area.getY() - step; y < area.getBottom() + step; y += step)
+    {
+        for (float x = area.getX() - step; x < area.getRight() + step; x += step)
+        {
+            juce::Path diamond;
+            diamond.startNewSubPath (x, y - step * 0.42f);
+            diamond.lineTo (x + step * 0.42f, y);
+            diamond.lineTo (x, y + step * 0.42f);
+            diamond.lineTo (x - step * 0.42f, y);
+            diamond.closeSubPath();
+            g.strokePath (diamond, juce::PathStrokeType (0.85f));
+        }
+    }
+
+    juce::ColourGradient vignette (juce::Colours::transparentBlack, area.getCentreX(), area.getCentreY(),
+                                   juce::Colours::black.withAlpha (0.48f), area.getX(), area.getY(), true);
+    g.setGradientFill (vignette);
+    g.fillRect (area);
+}
+
+void AureliaConsoleAudioProcessorEditor::drawTripleGoldFrame (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    const juce::Colour goldOuter (0xFFD4AF63);
+    const juce::Colour goldMid   (0xFFF0D28A);
+    const juce::Colour goldInner (0xFF9E7B36);
+
+    g.setColour (goldOuter);
+    g.drawRoundedRectangle (area.reduced (6.0f), 13.0f, 1.4f);
+
+    g.setColour (goldMid);
+    g.drawRoundedRectangle (area.reduced (10.0f), 11.0f, 1.0f);
+
+    g.setColour (goldInner);
+    g.drawRoundedRectangle (area.reduced (13.5f), 9.0f, 1.2f);
+}
+
+void AureliaConsoleAudioProcessorEditor::drawCornerScrew (juce::Graphics& g, float cx, float cy, float radius)
+{
+    g.setColour (juce::Colours::black.withAlpha (0.65f));
+    g.fillEllipse (cx - radius + 1.0f, cy - radius + 1.5f, radius * 2.0f, radius * 2.0f);
+
+    juce::ColourGradient screwGrad (juce::Colour (0xFFD4AF63), cx - radius, cy - radius,
+                                    juce::Colour (0xFF6E5320), cx + radius, cy + radius, false);
+    g.setGradientFill (screwGrad);
+    g.fillEllipse (cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
+
+    g.setColour (juce::Colour (0xFF1A1814));
+    g.drawLine (cx - radius * 0.55f, cy - radius * 0.35f,
+                cx + radius * 0.55f, cy + radius * 0.35f, 1.5f);
+}
+
+void AureliaConsoleAudioProcessorEditor::paint (juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+
+    drawDiamondTexture (g, bounds);
+    drawTripleGoldFrame (g, bounds);
+
+    const float screwInset = 24.0f;
+    const float screwR = 6.5f;
+    drawCornerScrew (g, screwInset, screwInset, screwR);
+    drawCornerScrew (g, bounds.getWidth() - screwInset, screwInset, screwR);
+    drawCornerScrew (g, screwInset, bounds.getHeight() - screwInset, screwR);
+    drawCornerScrew (g, bounds.getWidth() - screwInset, bounds.getHeight() - screwInset, screwR);
+
+    const juce::Colour goldText (0xFFE2C178);
+
+    const float ledRadius = 8.5f;
+    const float ledCx = bounds.getCentreX();
+    const float ledCy = 46.0f;
+
+    const bool isAnalogActive = (currentMode == 0);
+    if (isAnalogActive)
+    {
+        g.setColour (juce::Colour (0xFFFF7A1A).withAlpha (0.35f));
+        g.fillEllipse (ledCx - ledRadius * 2.0f, ledCy - ledRadius * 2.0f, ledRadius * 4.0f, ledRadius * 4.0f);
+
+        g.setColour (juce::Colour (0xFFFF8811));
+        g.fillEllipse (ledCx - ledRadius, ledCy - ledRadius, ledRadius * 2.0f, ledRadius * 2.0f);
+
+        g.setColour (juce::Colour (0xFFFFD699));
+        g.fillEllipse (ledCx - ledRadius * 0.45f, ledCy - ledRadius * 0.45f, ledRadius * 0.7f, ledRadius * 0.7f);
+    }
+    else
+    {
+        g.setColour (juce::Colour (0xFF282A2F));
+        g.fillEllipse (ledCx - ledRadius, ledCy - ledRadius, ledRadius * 2.0f, ledRadius * 2.0f);
+    }
+
+    g.setColour (goldText.withAlpha (0.85f));
+    g.drawEllipse (ledCx - ledRadius, ledCy - ledRadius, ledRadius * 2.0f, ledRadius * 2.0f, 1.2f);
+
+    g.setColour (isAnalogActive ? juce::Colour (0xFFFF9B3D) : goldText.withAlpha (0.55f));
+    g.setFont (juce::Font (11.0f, juce::Font::bold));
+    g.drawText ("ANALOG", static_cast<int> (ledCx - 40.0f), static_cast<int> (ledCy + 11.0f), 80, 16, juce::Justification::centred);
+
+    g.setColour (goldText);
+    g.setFont (juce::Font (14.0f, juce::Font::bold));
+    g.drawText ("SIZE", static_cast<int> (ledCx - 40.0f), 88, 80, 20, juce::Justification::centred);
+
+    g.setFont (juce::Font (13.0f, juce::Font::bold));
+    g.drawText ("IN",  inSlider.getX(),  inSlider.getBottom() + 2,  inSlider.getWidth(),  20, juce::Justification::centred);
+    g.drawText ("OUT", outSlider.getX(), outSlider.getBottom() + 2, outSlider.getWidth(), 20, juce::Justification::centred);
+
+    drawVintageLogoWithFlourishes (g, bounds.getCentreX(), 334.0f);
+}
+
+void AureliaConsoleAudioProcessorEditor::resized()
+{
+    const int btnW = 74;
+    const int btnH = 34;
+    const int btnY = 44;
+
+    seqButton.setBounds (88, btnY, btnW, btnH);
+    cubButton.setBounds (getWidth() - 88 - btnW, btnY, btnW, btnH);
+
+    const int sideKnobSize = 94;
+    const int sideKnobY    = 222;
+
+    inSlider.setBounds  (76, sideKnobY, sideKnobSize, sideKnobSize);
+    outSlider.setBounds (getWidth() - 76 - sideKnobSize, sideKnobY, sideKnobSize, sideKnobSize);
+
+    const int centerKnobSize = 186;
+    sizeSlider.setBounds ((getWidth() - centerKnobSize) / 2, 112, centerKnobSize, centerKnobSize);
+}
