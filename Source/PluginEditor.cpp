@@ -110,7 +110,6 @@ void AureliaLookAndFeel::drawRotarySlider (juce::Graphics& g,
     }
 }
 
-//==============================================================================
 namespace
 {
     void drawVintageLogoWithFlourishes (juce::Graphics& g, float cx, float cy)
@@ -160,8 +159,7 @@ namespace
         g.setColour (goldLight);
         g.fillPath (centerGem);
 
-                juce::Font scriptFont ("Georgia", 19.0f, juce::Font::bold | juce::Font::italic);
-
+        juce::Font scriptFont ("Georgia", 19.0f, juce::Font::bold | juce::Font::italic);
         const juce::String titleText ("Aurelia Console");
 
         juce::GlyphArrangement glyphs;
@@ -187,7 +185,6 @@ namespace
     }
 }
 
-//==============================================================================
 AureliaConsoleAudioProcessorEditor::AureliaConsoleAudioProcessorEditor (AureliaConsoleAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
@@ -223,11 +220,17 @@ AureliaConsoleAudioProcessorEditor::AureliaConsoleAudioProcessorEditor (AureliaC
 
     seqButton.onClick = [this]
     {
-Отлично, CMakeLists.txt обновлён под JUCE 6.1.6 и совместимость с OS X El Capitan (10.11)!
-Теперь обнови .github/workflows/build.yml (код из предыдущего сообщения) и Source/PluginEditor.cpp (ниже — полная версия с классическим juce::Font, чтобы на JUCE 6.1.6 под El Capitan и Windows всё скомпилировалось без единой ошибки).
+        setMode (currentMode == 1 ? 0 : 1);
+    };
 
-Обновлённый Source/PluginEditor.cpp:
+    cubButton.onClick = [this]
+    {
+        setMode (currentMode == 2 ? 0 : 2);
+    };
 
+    audioProcessor.apvts.addParameterListener ("console_mode", this);
+Процессор готов — отлично! Теперь так же очисти и вставь чистый Source/PluginEditor.cpp (через Ctrl + A → Delete до пустого окна, затем вставка через кнопку копирования — должно получиться ровно 399 строк без лишнего текста).
+Вот полный, чистый код для Source/PluginEditor.cpp:
 cpp
 #include "PluginEditor.h"
 #include <cmath>
@@ -341,7 +344,6 @@ void AureliaLookAndFeel::drawRotarySlider (juce::Graphics& g,
     }
 }
 
-//==============================================================================
 namespace
 {
     void drawVintageLogoWithFlourishes (juce::Graphics& g, float cx, float cy)
@@ -391,7 +393,7 @@ namespace
         g.setColour (goldLight);
         g.fillPath (centerGem);
 
-        juce::Font scriptFont ("Georgia", 19.0f, juce::Font::boldItalic);
+        juce::Font scriptFont ("Georgia", 19.0f, juce::Font::bold | juce::Font::italic);
         const juce::String titleText ("Aurelia Console");
 
         juce::GlyphArrangement glyphs;
@@ -417,7 +419,6 @@ namespace
     }
 }
 
-//==============================================================================
 AureliaConsoleAudioProcessorEditor::AureliaConsoleAudioProcessorEditor (AureliaConsoleAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
@@ -453,14 +454,16 @@ AureliaConsoleAudioProcessorEditor::AureliaConsoleAudioProcessorEditor (AureliaC
 
     seqButton.onClick = [this]
     {
+        setMode (currentMode == 1 ? 0 : 1);
+    };
+
+    cubButton.onClick = [this]
+    {
+        setMode (currentMode == 2 ? 0 : 2);
+    };
+
+    audioProcessor.apvts.addParameterListener ("console_mode", this);
 Используйте код с осторожностью.
-setMode (currentMode == 1 ? 0 : 1);
-};
-cubButton.onClick = [this]
-{
-setMode (currentMode == 2 ? 0 : 2);
-};
-audioProcessor.apvts.addParameterListener ("console_mode", this);
 updateModeButtonsFromState();
 }
 AureliaConsoleAudioProcessorEditor::~AureliaConsoleAudioProcessorEditor()
