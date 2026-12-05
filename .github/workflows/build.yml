@@ -34,7 +34,7 @@ jobs:
           path: build/AureliaConsole_artefacts/Release/VST3/
 
   build-macos-elcapitan:
-    runs-on: macos-13
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
