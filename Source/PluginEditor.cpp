@@ -160,7 +160,7 @@ namespace
         g.setColour (goldLight);
         g.fillPath (centerGem);
 
-        juce::Font scriptFont (juce::FontOptions ("Georgia", 19.0f, juce::Font::boldItalic));
+        juce::Font scriptFont ("Georgia", 19.0f, juce::Font::boldItalic);
         const juce::String titleText ("Aurelia Console");
 
         juce::GlyphArrangement glyphs;
@@ -222,16 +222,11 @@ AureliaConsoleAudioProcessorEditor::AureliaConsoleAudioProcessorEditor (AureliaC
 
     seqButton.onClick = [this]
     {
-        setMode (currentMode == 1 ? 0 : 1);
-Великолепно! Путь aurelia-console / Source / PluginEditor.h и все 58 строк встали 1-в-1.
+Отлично, CMakeLists.txt обновлён под JUCE 6.1.6 и совместимость с OS X El Capitan (10.11)!
+Теперь обнови .github/workflows/build.yml (код из предыдущего сообщения) и Source/PluginEditor.cpp (ниже — полная версия с классическим juce::Font, чтобы на JUCE 6.1.6 под El Capitan и Windows всё скомпилировалось без единой ошибки).
 
-Финальный шаг (Шаг 6) — создаём Source/PluginEditor.cpp (с золотой каллиграфической прописью и вензелями):
+Обновлённый Source/PluginEditor.cpp:
 
-1. Нажми Commit changes... и подтверди сохранение PluginEditor.h.
-2. Нажми Source (или + в левом дереве файлов) → Create new file.
-3. В поле имени файла впиши:
-PluginEditor.cpp (убедись, что сверху написано aurelia-console / Source / PluginEditor.cpp).
-4. Нажми кнопку копирования в углу этого блока и вставь код:
 cpp
 #include "PluginEditor.h"
 #include <cmath>
@@ -395,7 +390,7 @@ namespace
         g.setColour (goldLight);
         g.fillPath (centerGem);
 
-        juce::Font scriptFont (juce::FontOptions ("Georgia", 19.0f, juce::Font::boldItalic));
+        juce::Font scriptFont ("Georgia", 19.0f, juce::Font::boldItalic);
         const juce::String titleText ("Aurelia Console");
 
         juce::GlyphArrangement glyphs;
@@ -457,8 +452,8 @@ AureliaConsoleAudioProcessorEditor::AureliaConsoleAudioProcessorEditor (AureliaC
 
     seqButton.onClick = [this]
     {
-        setMode (currentMode == 1 ? 0 : 1);
 Используйте код с осторожностью.
+setMode (currentMode == 1 ? 0 : 1);
 };
 cubButton.onClick = [this]
 {
@@ -602,12 +597,12 @@ g.fillEllipse (ledCx - ledRadius, ledCy - ledRadius, ledRadius * 2.0f, ledRadius
 g.setColour (goldText.withAlpha (0.85f));
 g.drawEllipse (ledCx - ledRadius, ledCy - ledRadius, ledRadius * 2.0f, ledRadius * 2.0f, 1.2f);
 g.setColour (isAnalogActive ? juce::Colour (0xFFFF9B3D) : goldText.withAlpha (0.55f));
-g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+g.setFont (juce::Font (11.0f, juce::Font::bold));
 g.drawText ("ANALOG", static_cast (ledCx - 40.0f), static_cast (ledCy + 11.0f), 80, 16, juce::Justification::centred);
 g.setColour (goldText);
-g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
+g.setFont (juce::Font (14.0f, juce::Font::bold));
 g.drawText ("SIZE", static_cast (ledCx - 40.0f), 88, 80, 20, juce::Justification::centred);
-g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+g.setFont (juce::Font (13.0f, juce::Font::bold));
 g.drawText ("IN",  inSlider.getX(),  inSlider.getBottom() + 2,  inSlider.getWidth(),  20, juce::Justification::centred);
 g.drawText ("OUT", outSlider.getX(), outSlider.getBottom() + 2, outSlider.getWidth(), 20, juce::Justification::centred);
 drawVintageLogoWithFlourishes (g, bounds.getCentreX(), 334.0f);
