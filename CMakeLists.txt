@@ -7,6 +7,9 @@ project(AureliaConsole VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
     add_subdirectory(JUCE)
@@ -16,7 +19,7 @@ else()
         JUCE
    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
 
-        GIT_TAG 6.1.6
+        GIT_TAG 7.0.12
     )
     FetchContent_MakeAvailable(JUCE)
 endif()
