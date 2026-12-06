@@ -51,12 +51,17 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothInGain;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothOutGain;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothSize;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothSat;
 
     using IIRFilter = juce::dsp::IIR::Filter<float>;
     IIRFilter lowBodyFilter[2];
+    IIRFilter roundnessBodyFilter[2];
     IIRFilter midPresenceFilter[2];
     IIRFilter airShelfFilter[2];
     IIRFilter crosstalkLPF[2];
+
+    // 2^2 = 4x oversampling для чистого лампово-кранчевого сатуратора без алиасинга
+    juce::dsp::Oversampling<float> satOversampling { 2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true };
 
     float envState[2] = { 0.0f, 0.0f };
     float dcBlockerX[2] = { 0.0f, 0.0f };

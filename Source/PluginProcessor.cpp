@@ -2,6 +2,38 @@
 #include "PluginEditor.h"
 #include <cmath>
 
+namespace
+{
+    inline float processConsoleSaturationSample (float x, float satNorm)
+    {
+        if (satNorm <= 0.0001f)
+            return x;
+
+        // 0.0 -> 0.55: мягкая ламповая асимметрия (2-я чётная гармоника, тепло и тело)
+        // 0.55 -> 1.0: плавный переход в лёгкий музыкальный кранч (нечётные гармоники)
+        const float tubeZone   = juce::jlimit (0.0f, 1.0f, satNorm / 0.55f);
+        const float crunchZone = juce::jlimit (0.0f, 1.0f, (satNorm - 0.45f) / 0.55f);
+
+        const float drive = 1.0f + tubeZone * 0.65f + crunchZone * 1.45f;
+        const float bias  = 0.08f * tubeZone * (1.0f - 0.35f * crunchZone);
+
+        const float inDriven = x * drive + bias;
+
+        // Мягкий ламповый каскад (чётные + мягкие нечётные гармоники)
+        const float tubeSat = std::tanh (inDriven) - std::tanh (bias);
+
+        // Лёгкий консольный кранч на максимуме ручки
+        const float crunchIn  = inDriven * (1.0f + crunchZone * 0.85f);
+        const float crunchSat = (crunchIn / std::sqrt (1.0f + crunchIn * crunchIn)) - (bias / std::sqrt (1.0f + bias * bias));
+
+        const float shaped = tubeSat * (1.0f - crunchZone * 0.55f) + crunchSat * (crunchZone * 0.55f);
+
+        // Автокомпенсация уровня, чтобы при повороте ручки менялся только окрас и плотность
+        const float autoGain = 1.0f / (1.0f + tubeZone * 0.42f + crunchZone * 0.68f);
+        return shaped * autoGain;
+    }
+}
+
 AureliaConsoleAudioProcessor::AureliaConsoleAudioProcessor()
     : AudioProcessor (BusesProperties()
                         .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
@@ -25,6 +57,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout AureliaConsoleAudioProcessor
         "Size",
         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f),
         50.0f));
+
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        "sat_pct",
+        "Saturation",
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f),
+        0.0f));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         "output_db",
@@ -53,11 +91,13 @@ void AureliaConsoleAudioProcessor::prepareToPlay (double sampleRate, int samples
     for (int ch = 0; ch < 2; ++ch)
     {
         lowBodyFilter[ch].prepare (spec);
+        roundnessBodyFilter[ch].prepare (spec);
         midPresenceFilter[ch].prepare (spec);
         airShelfFilter[ch].prepare (spec);
         crosstalkLPF[ch].prepare (spec);
 
         lowBodyFilter[ch].reset();
+        roundnessBodyFilter[ch].reset();
         midPresenceFilter[ch].reset();
         airShelfFilter[ch].reset();
         crosstalkLPF[ch].reset();
@@ -71,9 +111,13 @@ void AureliaConsoleAudioProcessor::prepareToPlay (double sampleRate, int samples
         dcBlockerY[ch] = 0.0f;
     }
 
+    satOversampling.reset();
+    satOversampling.initProcessing (static_cast<size_t> (samplesPerBlock));
+
     smoothInGain.reset (currentSampleRate, 0.02);
     smoothOutGain.reset (currentSampleRate, 0.02);
     smoothSize.reset (currentSampleRate, 0.02);
+    smoothSat.reset (currentSampleRate, 0.02);
 
     lastMode = -1;
     lastSize = -1.0f;
@@ -81,6 +125,7 @@ void AureliaConsoleAudioProcessor::prepareToPlay (double sampleRate, int samples
 
 void AureliaConsoleAudioProcessor::releaseResources()
 {
+    satOversampling.reset();
 }
 
 bool AureliaConsoleAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -97,44 +142,52 @@ void AureliaConsoleAudioProcessor::updateFilters (int mode, float sizeNorm)
     const float sizeDelta = (sizeNorm - 0.5f) * 2.0f;
     const float upBoost   = sizeDelta > 0.0f ? std::pow (sizeDelta, 1.1f) : 0.0f;
 
-    float lowGainDb = 0.0f;
-    float lowFreq   = 110.0f;
-    float midGainDb = 0.0f;
-    float midFreq   = 4200.0f;
-    float airGainDb = 0.0f;
-    float airFreq   = 7500.0f;
+    float lowGainDb   = 0.0f;
+    float lowFreq     = 110.0f;
+    float roundGainDb = 0.70f;
+    float midGainDb   = 0.0f;
+    float midFreq     = 4200.0f;
+    float airGainDb   = 0.0f;
+    float airFreq     = 7500.0f;
 
     if (mode == ModeAnalog)
     {
-        lowGainDb = 1.15f + (sizeDelta > 0.0f ? sizeDelta * 0.45f : sizeDelta * 0.25f);
-        lowFreq   = 105.0f;
+        lowGainDb   = 1.15f + (sizeDelta > 0.0f ? sizeDelta * 0.45f : sizeDelta * 0.25f);
+        lowFreq     = 105.0f;
+        roundGainDb = 0.75f;
         // Широкий подъём 4–20 кГц (+3.0 дБ на максимуме) + ультра-воздух 30 ips
-        midGainDb = 0.45f + (sizeDelta >= 0.0f ? upBoost * 3.0f : sizeDelta * 1.8f);
-        midFreq   = 4600.0f;
-        airGainDb = 1.65f + (sizeDelta >= 0.0f ? upBoost * 7.8f : sizeDelta * 5.8f);
-        airFreq   = 8400.0f;
+        midGainDb   = 0.45f + (sizeDelta >= 0.0f ? upBoost * 3.0f : sizeDelta * 1.8f);
+        midFreq     = 4600.0f;
+        airGainDb   = 1.65f + (sizeDelta >= 0.0f ? upBoost * 7.8f : sizeDelta * 5.8f);
+        airFreq     = 8400.0f;
     }
     else if (mode == ModeSequoia)
     {
-        lowGainDb = 0.0f;
-        lowFreq   = 100.0f;
-        midGainDb = sizeDelta >= 0.0f ? upBoost * 3.0f : sizeDelta * 1.6f;
-        midFreq   = 4800.0f;
-        airGainDb = 0.45f + (sizeDelta >= 0.0f ? upBoost * 7.4f : sizeDelta * 5.2f);
-        airFreq   = 8800.0f;
+        lowGainDb   = 0.0f;
+        lowFreq     = 100.0f;
+        roundGainDb = 0.65f;
+        midGainDb   = sizeDelta >= 0.0f ? upBoost * 3.0f : sizeDelta * 1.6f;
+        midFreq     = 4800.0f;
+        airGainDb   = 0.45f + (sizeDelta >= 0.0f ? upBoost * 7.4f : sizeDelta * 5.2f);
+        airFreq     = 8800.0f;
     }
     else
     {
-        lowGainDb = 1.45f + (sizeDelta > 0.0f ? sizeDelta * 0.5f : 0.0f);
-        lowFreq   = 95.0f;
-        midGainDb = (sizeDelta >= 0.0f ? upBoost * 3.0f : -0.35f + sizeDelta * 0.6f);
-        midFreq   = sizeDelta >= 0.0f ? 4500.0f : 420.0f;
-        airGainDb = 1.05f + (sizeDelta >= 0.0f ? upBoost * 7.6f : sizeDelta * 5.4f);
-        airFreq   = 8600.0f;
+        lowGainDb   = 1.45f + (sizeDelta > 0.0f ? sizeDelta * 0.5f : 0.0f);
+        lowFreq     = 95.0f;
+        roundGainDb = 0.80f;
+        midGainDb   = (sizeDelta >= 0.0f ? upBoost * 3.0f : -0.35f + sizeDelta * 0.6f);
+        midFreq     = sizeDelta >= 0.0f ? 4500.0f : 420.0f;
+        airGainDb   = 1.05f + (sizeDelta >= 0.0f ? upBoost * 7.6f : sizeDelta * 5.4f);
+        airFreq     = 8600.0f;
     }
 
     auto lowCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf (
         currentSampleRate, lowFreq, 0.72f, juce::Decibels::decibelsToGain (lowGainDb));
+
+    // Деликатный трансформаторный фундамент для округлости звука на всех режимах (верх не трогаем)
+    auto roundCoeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter (
+        currentSampleRate, 84.0f, 0.65f, juce::Decibels::decibelsToGain (roundGainDb));
 
     // Очень широкая музыкальная кривая Q = 0.48 для плавного охвата 4–20 кГц
     auto midCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf (
@@ -145,9 +198,10 @@ void AureliaConsoleAudioProcessor::updateFilters (int mode, float sizeNorm)
 
     for (int ch = 0; ch < 2; ++ch)
     {
-        *lowBodyFilter[ch].coefficients  = *lowCoeffs;
-        *midPresenceFilter[ch].coefficients = *midCoeffs;
-        *airShelfFilter[ch].coefficients = *airCoeffs;
+        *lowBodyFilter[ch].coefficients       = *lowCoeffs;
+        *roundnessBodyFilter[ch].coefficients = *roundCoeffs;
+        *midPresenceFilter[ch].coefficients   = *midCoeffs;
+        *airShelfFilter[ch].coefficients      = *airCoeffs;
     }
 }
 
@@ -160,16 +214,19 @@ void AureliaConsoleAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
     if (numSamples == 0 || numChannels == 0)
         return;
 
-    const float inDb   = apvts.getRawParameterValue ("input_db")->load();
+    const float inDb    = apvts.getRawParameterValue ("input_db")->load();
     const float sizePct = apvts.getRawParameterValue ("size_pct")->load();
-    const float outDb  = apvts.getRawParameterValue ("output_db")->load();
-    const int mode     = static_cast<int> (apvts.getRawParameterValue ("console_mode")->load());
+    const float satPct  = apvts.getRawParameterValue ("sat_pct")->load();
+    const float outDb   = apvts.getRawParameterValue ("output_db")->load();
+    const int mode      = static_cast<int> (apvts.getRawParameterValue ("console_mode")->load());
 
     const float sizeNorm = juce::jlimit (0.0f, 1.0f, sizePct * 0.01f);
+    const float satNorm  = juce::jlimit (0.0f, 1.0f, satPct * 0.01f);
 
     smoothInGain.setTargetValue (juce::Decibels::decibelsToGain (inDb));
     smoothOutGain.setTargetValue (juce::Decibels::decibelsToGain (outDb));
     smoothSize.setTargetValue (sizeNorm);
+    smoothSat.setTargetValue (satNorm);
 
     if (mode != lastMode || std::abs (sizeNorm - lastSize) > 0.001f)
     {
@@ -187,7 +244,6 @@ void AureliaConsoleAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
     for (int i = 0; i < numSamples; ++i)
     {
         const float inGain  = smoothInGain.getNextValue();
-        const float outGain = smoothOutGain.getNextValue();
         const float sz      = smoothSize.getNextValue();
         const float szDelta = (sz - 0.5f) * 2.0f;
 
@@ -245,12 +301,14 @@ void AureliaConsoleAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
             }
         }
 
-        // Бобинный эквалайзер (Low Body + 4–20 kHz Shelf + 30 ips Air)
+        // Бобинный эквалайзер (Low Body + Округлость + 4–20 kHz Shelf + 30 ips Air)
         L = lowBodyFilter[0].processSample (L);
+        L = roundnessBodyFilter[0].processSample (L);
         L = midPresenceFilter[0].processSample (L);
         L = airShelfFilter[0].processSample (L);
 
         R = lowBodyFilter[1].processSample (R);
+        R = roundnessBodyFilter[1].processSample (R);
         R = midPresenceFilter[1].processSample (R);
         R = airShelfFilter[1].processSample (R);
 
@@ -266,8 +324,6 @@ void AureliaConsoleAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
         }
 
         // Фазово-безопасное расширение стереобазы без схлопывания в моно
-
-
         if (rightData != nullptr)
         {
             const float mid  = 0.5f * (L + R);
@@ -298,8 +354,42 @@ void AureliaConsoleAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
             s = y;
         }
 
-        L *= outGain;
-        R *= outGain;
+        leftData[i] = L;
+        if (rightData != nullptr)
+            rightData[i] = R;
+    }
+
+    // Отдельная ручка сатурации перед самым выходом (4x Oversampling, от мягкой лампы до лёгкого кранча)
+    if (satNorm > 0.0001f || smoothSat.isSmoothing())
+    {
+        juce::dsp::AudioBlock<float> block (buffer);
+        auto oversampledBlock = satOversampling.processSamplesUp (block);
+        const size_t osNumSamples = oversampledBlock.getNumSamples();
+        const size_t osNumChannels = oversampledBlock.getNumChannels();
+
+        for (size_t i = 0; i < osNumSamples; ++i)
+        {
+            // Продвигаем сглаживание 1 раз на каждые 4 передискретизированных сэмпла
+            if ((i & 3) == 0)
+                smoothSat.getNextValue();
+
+            const float curSat = smoothSat.getCurrentValue();
+            for (size_t ch = 0; ch < osNumChannels; ++ch)
+            {
+                float* chPtr = oversampledBlock.getChannelPointer (ch);
+                chPtr[i] = processConsoleSaturationSample (chPtr[i], curSat);
+            }
+        }
+
+        satOversampling.processSamplesDown (block);
+    }
+
+    // Выходной гейн и защитный лимитер
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float outGain = smoothOutGain.getNextValue();
+        float L = leftData[i] * outGain;
+        float R = rightData != nullptr ? rightData[i] * outGain : L;
 
         const float limit = 0.9885f;
         leftData[i] = (std::abs (L) <= 0.85f) ? L : limit * std::tanh (L / limit);

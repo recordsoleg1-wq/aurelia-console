@@ -15,6 +15,12 @@ public:
                            float rotaryStartAngle,
                            float rotaryEndAngle,
                            juce::Slider& slider) override;
+
+private:
+    void drawMainSizeArrow (juce::Graphics& g,
+                            juce::Point<float> centre,
+                            float radius,
+                            float angle);
 };
 
 class AureliaConsoleAudioProcessorEditor : public juce::AudioProcessorEditor,
@@ -37,6 +43,7 @@ private:
 
     juce::Slider inSlider;
     juce::Slider sizeSlider;
+    juce::Slider satSlider;
     juce::Slider outSlider;
 
     juce::TextButton seqButton { "SEQ" };
@@ -47,11 +54,13 @@ private:
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     std::unique_ptr<SliderAttachment> inAttachment;
     std::unique_ptr<SliderAttachment> sizeAttachment;
+    std::unique_ptr<SliderAttachment> satAttachment;
     std::unique_ptr<SliderAttachment> outAttachment;
 
     void drawDiamondTexture (juce::Graphics& g, juce::Rectangle<float> area);
     void drawTripleGoldFrame (juce::Graphics& g, juce::Rectangle<float> area);
     void drawCornerScrew (juce::Graphics& g, float cx, float cy, float radius);
+    void drawAureliaLogo (juce::Graphics& g, juce::Rectangle<float> area);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AureliaConsoleAudioProcessorEditor)
 };
