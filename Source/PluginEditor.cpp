@@ -230,18 +230,6 @@ void AureliaConsoleAudioProcessorEditor::parameterChanged (const juce::String& p
     }
 }
 
-void AureliaConsoleAudioProcessorEditor::setMode (int newMode)
-void AureliaConsoleAudioProcessorEditor::parameterChanged (const juce::String& parameterID, float)
-{
-    if (parameterID == "console_mode")
-    {
-        juce::MessageManager::callAsync ([this]
-        {
-            updateModeButtonsFromState();
-            repaint();
-        });
-    }
-}
 
 void AureliaConsoleAudioProcessorEditor::setMode (int newMode)
 {
