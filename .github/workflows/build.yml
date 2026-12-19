@@ -1,4 +1,4 @@
-name: Build Aurelia Console VST3 (Windows + macOS El Capitan)
+name: Build Aurelia Console VST3 + AU (Windows + macOS El Capitan)
 
 on:
   push:
@@ -51,11 +51,13 @@ jobs:
       - name: Configure CMake
         run: cmake -B build -DCMAKE_OSX_DEPLOYMENT_TARGET=10.11 -DCMAKE_OSX_ARCHITECTURES=x86_64
 
-      - name: Build VST3
-        run: cmake --build build --config Release --target AureliaConsole_VST3 --parallel
+      - name: Build VST3 and AU
+        run: cmake --build build --config Release --target AureliaConsole_VST3 AureliaConsole_AU --parallel
 
-      - name: Upload macOS El Capitan VST3 Artifact
+      - name: Upload macOS El Capitan VST3 + AU Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AureliaConsole-VST3-macOS-ElCapitan
-          path: build/**/VST3/
+          name: AureliaConsole-VST3-AU-macOS-ElCapitan
+          path: |
+            build/**/VST3/
+            build/**/AU/
