@@ -17,8 +17,7 @@ else()
     include(FetchContent)
     FetchContent_Declare(
         JUCE
-   GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
         GIT_TAG 8.0.4
     )
     FetchContent_MakeAvailable(JUCE)
@@ -34,7 +33,7 @@ juce_add_plugin(AureliaConsole
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_MANUFACTURER_CODE Aurl
     PLUGIN_CODE AuCo
-    FORMATS VST3
+    FORMATS VST3 AU
     PRODUCT_NAME "Aurelia Console"
 )
 
@@ -60,5 +59,4 @@ target_link_libraries(AureliaConsole
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
-        
 )
