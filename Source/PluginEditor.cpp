@@ -325,80 +325,27 @@ void AureliaConsoleAudioProcessorEditor::drawCornerScrew (juce::Graphics& g, flo
 
 void AureliaConsoleAudioProcessorEditor::drawAureliaLogo (juce::Graphics& g, juce::Rectangle<float> area)
 {
-    const auto centre = area.getCentre();
-    const juce::Colour antiqueGold (0xffA6831E);
+    const juce::Colour antiqueGold (0xff9E7B2F);
     const juce::Colour brightGold  (0xffE5C365);
-    const juce::Colour laurelBlue  (0xff133B5C);
-    const juce::Colour laurelLight (0xff275C88);
 
-    // 1. Надпись AURELIA CONSOL с благородными засечками
-    const auto textArea = area.withHeight (area.getHeight() * 0.56f);
-    juce::Font logoFont (juce::FontOptions ("Georgia", 23.0f, juce::Font::bold));
+    const auto titleArea = area.withHeight (area.getHeight() * 0.58f);
+    juce::Font logoFont (juce::FontOptions ("Georgia", 22.0f, juce::Font::bold));
     g.setFont (logoFont);
 
     g.setColour (juce::Colours::black.withAlpha (0.75f));
-    g.drawText ("AURELIA CONSOL", textArea.translated (0.0f, 1.5f), juce::Justification::centred, false);
+    g.drawText ("AURELIA CONSOLE", titleArea.translated (0.0f, 1.5f), juce::Justification::centred, false);
 
     g.setColour (brightGold);
-    g.drawText ("AURELIA CONSOL", textArea, juce::Justification::centred, false);
+    g.drawText ("AURELIA CONSOLE", titleArea, juce::Justification::centred, false);
 
-    // 2. Тёмно-синие лавровые ветви по бокам
-    auto drawLaurelBranch = [&] (float sideSign)
-    {
-        const float startX = centre.x + sideSign * 124.0f;
-        const float endX   = centre.x + sideSign * 172.0f;
-        const float baseY  = textArea.getCentreY() + 6.0f;
+    const auto subArea = area.withTrimmedTop (area.getHeight() * 0.58f);
+    g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
 
-        juce::Path stem;
-        stem.startNewSubPath (startX, baseY + 6.0f);
-        stem.quadraticTo (centre.x + sideSign * 152.0f, baseY + 2.0f, endX, baseY - 12.0f);
-
-        g.setColour (laurelLight);
-        g.strokePath (stem, juce::PathStrokeType (1.6f));
-
-        for (int i = 0; i < 4; ++i)
-        {
-            const float t = 0.22f + static_cast<float> (i) * 0.22f;
-            const float lx = startX + (endX - startX) * t;
-            const float ly = baseY + 5.0f - t * 16.0f;
-
-            for (int pair = -1; pair <= 1; pair += 2)
-            {
-                juce::Path leaf;
-                const float leafAngle = (sideSign > 0 ? -0.55f : 0.55f) + pair * 0.52f;
-                leaf.addEllipse (-2.4f, -6.5f, 4.8f, 13.0f);
-                leaf.applyTransform (juce::AffineTransform::rotation (leafAngle).translated (lx, ly + pair * 3.0f));
-
-                g.setColour (laurelBlue);
-                g.fillPath (leaf);
-                g.setColour (laurelLight);
-                g.strokePath (leaf, juce::PathStrokeType (0.9f));
-            }
-        }
-    };
-
-    drawLaurelBranch (-1.0f);
-    drawLaurelBranch (1.0f);
-
-    // 3. Каллиграфический росчерк-бесконечность снизу под надписью
-    const float flourishY = textArea.getBottom() + 7.0f;
-    juce::Path flourish;
-    flourish.startNewSubPath (centre.x - 108.0f, flourishY);
-    flourish.cubicTo (centre.x - 42.0f, flourishY - 7.0f,
-                      centre.x - 18.0f, flourishY + 11.0f,
-                      centre.x, flourishY + 2.0f);
-    flourish.cubicTo (centre.x + 18.0f, flourishY - 7.0f,
-                      centre.x + 42.0f, flourishY + 11.0f,
-                      centre.x + 108.0f, flourishY);
+    g.setColour (juce::Colours::black.withAlpha (0.70f));
+    g.drawText ("O L G E R T   P L U G I N", subArea.translated (0.0f, 1.0f), juce::Justification::centred, false);
 
     g.setColour (antiqueGold);
-    g.strokePath (flourish, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
-    // Центральная петля-узел росчерка
-    juce::Path loop;
-    loop.addEllipse (centre.x - 22.0f, flourishY - 4.5f, 44.0f, 10.0f);
-    g.setColour (brightGold.withAlpha (0.85f));
-    g.strokePath (loop, juce::PathStrokeType (1.3f));
+    g.drawText ("O L G E R T   P L U G I N", subArea, juce::Justification::centred, false);
 }
 
 void AureliaConsoleAudioProcessorEditor::paint (juce::Graphics& g)
